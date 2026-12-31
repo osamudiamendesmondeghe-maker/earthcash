@@ -1,0 +1,6 @@
+{
+  "name": "Earth Cash On-Ramp API Docs",
+  "description": "Complete developer documentation, interactive POST API sandbox, webhook verifier, and technical implementation guide for Earth Cash USD and NGN (Naira) fiat-to-crypto on-ramp integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,206 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isNonNegNumber(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
+    function isValidAccount(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'email', 'displayName', 'activeEnvironment',
+          'usdBalance', 'ngnBalance', 'usdcBalance', 'usdtBalance',
+          'wldBalance', 'ethBalance', 'btcBalance',
+          'sandboxKeyHint', 'liveKeyHint', 'kycTier', 'worldIdVerified',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'email', 'displayName', 'activeEnvironment',
+          'usdBalance', 'ngnBalance', 'usdcBalance', 'usdtBalance',
+          'wldBalance', 'ethBalance', 'btcBalance',
+          'sandboxKeyHint', 'liveKeyHint', 'kycTier', 'worldIdVerified',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.activeEnvironment in ['sandbox', 'live']
+        && isNonNegNumber(data.usdBalance, 100000000)
+        && isNonNegNumber(data.ngnBalance, 100000000000)
+        && isNonNegNumber(data.usdcBalance, 100000000)
+        && isNonNegNumber(data.usdtBalance, 100000000)
+        && isNonNegNumber(data.wldBalance, 100000000)
+        && isNonNegNumber(data.ethBalance, 1000000)
+        && isNonNegNumber(data.btcBalance, 10000)
+        && data.sandboxKeyHint is string && data.sandboxKeyHint.size() >= 4 && data.sandboxKeyHint.size() <= 64
+        && data.liveKeyHint is string && data.liveKeyHint.size() >= 4 && data.liveKeyHint.size() <= 64
+        && data.kycTier in ['tier_1', 'tier_2', 'tier_3']
+        && data.worldIdVerified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'orderId', 'environment', 'fiatCurrency', 'fiatAmount',
+          'cryptoAsset', 'cryptoAmount', 'network', 'paymentMethod',
+          'walletAddress', 'status', 'txHash', 'worldIdVerified',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'orderId', 'environment', 'fiatCurrency', 'fiatAmount',
+          'cryptoAsset', 'cryptoAmount', 'network', 'paymentMethod',
+          'walletAddress', 'status', 'txHash', 'worldIdVerified',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.orderId is string && data.orderId.size() >= 3 && data.orderId.size() <= 80 && data.orderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.environment in ['sandbox', 'live']
+        && data.fiatCurrency in ['USD', 'NGN']
+        && data.fiatAmount is number && data.fiatAmount > 0 && data.fiatAmount <= 100000000
+        && data.cryptoAsset in ['USDC', 'USDT', 'ETH', 'BTC', 'WLD']
+        && isNonNegNumber(data.cryptoAmount, 100000000)
+        && data.network is string && data.network.size() >= 2 && data.network.size() <= 32
+        && data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 40
+        && data.walletAddress is string && data.walletAddress.size() >= 10 && data.walletAddress.size() <= 120
+        && data.status in ['awaiting_payment', 'processing', 'settled', 'underpaid', 'failed', 'cancelled']
+        && data.txHash is string && data.txHash.size() <= 120
+        && data.worldIdVerified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWebhook(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'url', 'environment', 'signingSecretHint', 'enabled', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'url', 'environment', 'signingSecretHint', 'enabled', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 300
+        && data.environment in ['sandbox', 'live']
+        && data.signingSecretHint is string && data.signingSecretHint.size() >= 4 && data.signingSecretHint.size() <= 64
+        && data.enabled is bool
+        && data.createdAt is timestamp;
+    }
+
+    function parentAccountOwned(userId) {
+      return exists(/databases/$(database)/documents/accounts/$(userId))
+        && get(/databases/$(database)/documents/accounts/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    // Unified Developer Accounts (PII isolated to owner only)
+    match /accounts/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidAccount(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Switch Sandbox <-> Live WITHOUT altering any balance field
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeEnvironment', 'updatedAt'])
+          ||
+          // Action 2: Unified balance ledger update (on-ramp deposit / settlement)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'usdBalance', 'ngnBalance', 'usdcBalance', 'usdtBalance',
+            'wldBalance', 'ethBalance', 'btcBalance', 'updatedAt'
+          ])
+          ||
+          // Action 3: Rotate masked API key identifiers
+          incoming().diff(existing()).affectedKeys().hasOnly(['sandboxKeyHint', 'liveKeyHint', 'updatedAt'])
+          ||
+          // Action 4: Upgrade KYC / World ID verification state
+          incoming().diff(existing()).affectedKeys().hasOnly(['kycTier', 'worldIdVerified', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // On-Ramp Orders subcollection (Master Gate checks parent account)
+      match /orders/{orderId} {
+        allow get: if isValidId(userId) && isValidId(orderId) && isOwner(userId) && parentAccountOwned(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(orderId)
+          && isOwner(userId)
+          && isValidOrder(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentAccountOwned(userId);
+
+        // Terminal state locking: settled / failed / cancelled orders cannot be modified
+        allow update: if isValidId(userId) && isValidId(orderId)
+          && isOwner(userId)
+          && isValidOrder(incoming(), userId)
+          && existing().status in ['awaiting_payment', 'processing', 'underpaid']
+          && incoming().ownerId == existing().ownerId
+          && incoming().orderId == existing().orderId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'txHash', 'updatedAt'])
+          && parentAccountOwned(userId);
+
+        allow delete: if false;
+      }
+
+      // Webhook Endpoints subcollection (Master Gate checks parent account)
+      match /webhooks/{webhookId} {
+        allow get: if isValidId(userId) && isValidId(webhookId) && isOwner(userId) && parentAccountOwned(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(webhookId)
+          && isOwner(userId)
+          && isValidWebhook(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentAccountOwned(userId);
+
+        allow update: if isValidId(userId) && isValidId(webhookId)
+          && isOwner(userId)
+          && isValidWebhook(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'url'])
+          && parentAccountOwned(userId);
+
+        allow delete: if isValidId(userId) && isValidId(webhookId) && isOwner(userId) && parentAccountOwned(userId);
+      }
+    }
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "Account": {
+      "title": "Account",
+      "description": "Authenticated developer account storing the unified USD, NGN, and crypto balances preserved across Sandbox and Live modes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Verified account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name from Google Auth profile."
+        },
+        "activeEnvironment": {
+          "type": "string",
+          "enum": ["sandbox", "live"],
+          "description": "Currently selected dashboard environment toggle."
+        },
+        "usdBalance": { "type": "number", "description": "Unified USD fiat ledger balance." },
+        "ngnBalance": { "type": "number", "description": "Unified NGN (Naira) fiat ledger balance." },
+        "usdcBalance": { "type": "number", "description": "Unified USDC crypto balance." },
+        "usdtBalance": { "type": "number", "description": "Unified USDT crypto balance." },
+        "wldBalance": { "type": "number", "description": "Unified WLD crypto balance." },
+        "ethBalance": { "type": "number", "description": "Unified ETH crypto balance." },
+        "btcBalance": { "type": "number", "description": "Unified BTC crypto balance." },
+        "sandboxKeyHint": { "type": "string", "maxLength": 64, "description": "Masked Sandbox API key identifier." },
+        "liveKeyHint": { "type": "string", "maxLength": 64, "description": "Masked Live API key identifier." },
+        "kycTier": { "type": "string", "enum": ["tier_1", "tier_2", "tier_3"], "description": "Account verification tier." },
+        "worldIdVerified": { "type": "boolean", "description": "Whether World ID Proof of Personhood is verified." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server last update timestamp." }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "displayName",
+        "activeEnvironment",
+        "usdBalance",
+        "ngnBalance",
+        "usdcBalance",
+        "usdtBalance",
+        "wldBalance",
+        "ethBalance",
+        "btcBalance",
+        "sandboxKeyHint",
+        "liveKeyHint",
+        "kycTier",
+        "worldIdVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OnRampOrder": {
+      "title": "OnRampOrder",
+      "description": "Persisted fiat-to-crypto purchase order created in either Sandbox or Live mode.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "environment": { "type": "string", "enum": ["sandbox", "live"] },
+        "fiatCurrency": { "type": "string", "enum": ["USD", "NGN"] },
+        "fiatAmount": { "type": "number" },
+        "cryptoAsset": { "type": "string", "enum": ["USDC", "USDT", "ETH", "BTC", "WLD"] },
+        "cryptoAmount": { "type": "number" },
+        "network": { "type": "string", "maxLength": 32 },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "walletAddress": { "type": "string", "maxLength": 120 },
+        "status": {
+          "type": "string",
+          "enum": ["awaiting_payment", "processing", "settled", "underpaid", "failed", "cancelled"]
+        },
+        "txHash": { "type": "string", "maxLength": 120 },
+        "worldIdVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "orderId",
+        "environment",
+        "fiatCurrency",
+        "fiatAmount",
+        "cryptoAsset",
+        "cryptoAmount",
+        "network",
+        "paymentMethod",
+        "walletAddress",
+        "status",
+        "txHash",
+        "worldIdVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WebhookEndpoint": {
+      "title": "WebhookEndpoint",
+      "description": "Registered HTTPS webhook destination scoped to the authenticated account.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "url": { "type": "string", "maxLength": 300 },
+        "environment": { "type": "string", "enum": ["sandbox", "live"] },
+        "signingSecretHint": { "type": "string", "maxLength": 64 },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "url", "environment", "signingSecretHint", "enabled", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/accounts/{userId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Owner-only account profile containing unified fiat and crypto balances preserved across Sandbox and Live switches."
+    },
+    "/accounts/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OnRampOrder" },
+      "description": "Owner-only history of USD and NGN on-ramp purchase orders across Sandbox and Live."
+    },
+    "/accounts/{userId}/webhooks/{webhookId}": {
+      "schema": { "$ref": "#/entities/WebhookEndpoint" },
+      "description": "Owner-only registered webhook endpoints for payment event delivery."
+    }
+  }
+}
