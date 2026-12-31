@@ -12,7 +12,12 @@ export function getApiOrigin(): string {
   if (envOrigin) {
     return envOrigin.replace(/\/+$/, '').replace(/\/api\/v1$/, '');
   }
-  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io')) {
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.hostname.endsWith('.github.io') ||
+      window.location.hostname === 'earthchain.xyz' ||
+      window.location.hostname.endsWith('.earthchain.xyz'))
+  ) {
     return LIVE_API_ORIGIN;
   }
   return '';

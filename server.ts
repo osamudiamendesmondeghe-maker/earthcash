@@ -647,7 +647,10 @@ const app = express();
 
 const TRUSTED_CORS_ORIGINS = new Set(
   [
+    'https://earthchain.xyz',
+    'https://www.earthchain.xyz',
     'https://earthcash.github.io',
+    'https://osamudiamendesmondeghe-maker.github.io',
     'https://earth-ramp-hub.ai.studio',
     'https://earthcash.io',
     'http://localhost:3000',
